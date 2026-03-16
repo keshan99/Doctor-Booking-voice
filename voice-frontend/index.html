@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zyshaire Private Channeling Center</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(145deg, #0a0e1a 0%, #111827 50%, #0f172a 100%);
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .call-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
+      max-width: 400px;
+      padding: 2rem 1rem;
+    }
+
+    .brand {
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #94a3b8;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .brand h2 {
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: #64748b;
+      margin-top: 0.25rem;
+    }
+
+    /* --- Avatar & pulse rings --- */
+    .avatar-wrap {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 1.5rem 0;
+    }
+
+    .pulse-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 2px solid rgba(99, 179, 237, 0.25);
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .avatar {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      box-shadow: 0 0 40px rgba(37, 99, 235, 0.15);
+      transition: box-shadow 0.4s ease;
+    }
+
+    .avatar svg {
+      width: 48px;
+      height: 48px;
+      fill: #e2e8f0;
+      transition: opacity 0.3s;
+    }
+
+    /* Waveform bars inside avatar when speaking */
+    .wave-bars {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 48px;
+    }
+    .wave-bars .bar {
+      width: 5px;
+      background: #e2e8f0;
+      border-radius: 3px;
+      animation: wave 0.6s ease-in-out infinite alternate;
+    }
+    .wave-bars .bar:nth-child(1) { height: 12px; animation-delay: 0s; }
+    .wave-bars .bar:nth-child(2) { height: 24px; animation-delay: 0.1s; }
+    .wave-bars .bar:nth-child(3) { height: 36px; animation-delay: 0.2s; }
+    .wave-bars .bar:nth-child(4) { height: 24px; animation-delay: 0.3s; }
+    .wave-bars .bar:nth-child(5) { height: 12px; animation-delay: 0.4s; }
+
+    @keyframes wave {
+      0%   { transform: scaleY(0.4); }
+      100% { transform: scaleY(1); }
+    }
+
+    /* States */
+    body.state-speaking .pulse-ring { animation: pulseOut 1.8s ease-out infinite; }
+    body.state-speaking .pulse-ring:nth-child(2) { animation-delay: 0.6s; }
+    body.state-speaking .pulse-ring:nth-child(3) { animation-delay: 1.2s; }
+    body.state-speaking .avatar { box-shadow: 0 0 60px rgba(37, 99, 235, 0.4); }
+    body.state-speaking .avatar svg { display: none; }
+    body.state-speaking .wave-bars { display: flex; }
+
+    body.state-listening .avatar { box-shadow: 0 0 50px rgba(16, 185, 129, 0.35); background: linear-gradient(135deg, #065f46 0%, #10b981 100%); }
+    body.state-listening .mic-indicator { opacity: 1; }
+
+    body.state-connecting .avatar { animation: gentlePulse 2s ease-in-out infinite; }
+
+    @keyframes pulseOut {
+      0%   { transform: scale(0.6); opacity: 0.6; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); opacity: 0.8; }
+      50%      { transform: scale(1.06); opacity: 1; }
+    }
+
+    /* Status text */
+    .call-status {
+      font-size: 0.95rem;
+      color: #94a3b8;
+      text-align: center;
+      min-height: 1.5em;
+      transition: color 0.3s;
+    }
+    body.state-speaking .call-status { color: #93c5fd; }
+    body.state-listening .call-status { color: #6ee7b7; }
+
+    /* Timer */
+    .timer {
+      font-size: 1.6rem;
+      font-weight: 300;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      min-height: 2rem;
+    }
+
+    /* Mic listening indicator */
+    .mic-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: #6ee7b7;
+      opacity: 0;
+      transition: opacity 0.3s;
+      min-height: 1.2rem;
+    }
+    .mic-indicator .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      animation: micPulse 1s ease-in-out infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { opacity: 0.4; transform: scale(0.8); }
+      50%      { opacity: 1; transform: scale(1.2); }
+    }
+
+    /* Call button */
+    .call-btn-wrap {
+      margin-top: 2rem;
+    }
+
+    .call-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, box-shadow 0.3s, background 0.3s;
+    }
+    .call-btn:hover { transform: scale(1.08); }
+    .call-btn:active { transform: scale(0.95); }
+    .call-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .call-btn svg { width: 32px; height: 32px; fill: #fff; }
+
+    .call-btn.start {
+      background: linear-gradient(135deg, #059669, #10b981);
+      box-shadow: 0 4px 24px rgba(16, 185, 129, 0.4);
+    }
+    .call-btn.end {
+      background: linear-gradient(135deg, #dc2626, #f87171);
+      box-shadow: 0 4px 24px rgba(239, 68, 68, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="call-screen">
+    <div class="brand">
+      <h1>Zyshaire Private Channeling Center</h1>
+      <h2>AI Voice Assistant</h2>
+    </div>
+
+    <div class="timer" id="timer"></div>
+
+    <div class="avatar-wrap">
+      <div class="pulse-ring"></div>
+      <div class="pulse-ring"></div>
+      <div class="pulse-ring"></div>
+      <div class="avatar">
+        <!-- Phone icon (idle) -->
+        <svg id="phoneIcon" viewBox="0 0 24 24"><path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1.003 1.003 0 011.01-.24c1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.07 21 3 13.93 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.1.31.03.66-.25 1.01l-2.2 2.21z"/></svg>
+        <!-- Wave bars (speaking) -->
+        <div class="wave-bars">
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="call-status" id="status">Tap to start a call</div>
+
+    <div class="mic-indicator">
+      <div class="dot"></div>
+      <span>Listening</span>
+    </div>
+
+    <div class="call-btn-wrap">
+      <button class="call-btn start" id="callBtn">
+        <!-- Phone icon -->
+        <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1.003 1.003 0 011.01-.24c1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.07 21 3 13.93 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.1.31.03.66-.25 1.01l-2.2 2.21z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const timerEl  = document.getElementById('timer');
+    const callBtn  = document.getElementById('callBtn');
+
+    let ws = null;
+    let micContext = null, muteGain = null, stream = null, micProcessor = null, micSource = null;
+    let isCallRunning = false;
+    let outContext = null, outProcessor = null, outQueue = [], outOffset = 0;
+    let timerInterval = null, callStartTime = null;
+    let isSpeaking = false;
+
+    function setState(s) {
+      document.body.className = s ? 'state-' + s : '';
+    }
+
+    function setStatus(msg) { statusEl.textContent = msg; }
+
+    function startTimer() {
+      callStartTime = Date.now();
+      timerEl.textContent = '00:00';
+      timerInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - callStartTime) / 1000);
+        const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const s = String(elapsed % 60).padStart(2, '0');
+        timerEl.textContent = m + ':' + s;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerEl.textContent = '';
+    }
+
+    // --- Audio helpers (unchanged logic) ---
+
+    function floatTo16BitPCM(f32) {
+      const buf = new ArrayBuffer(f32.length * 2);
+      const dv = new DataView(buf);
+      for (let i = 0; i < f32.length; i++) {
+        const s = Math.max(-1, Math.min(1, f32[i]));
+        dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return buf;
+    }
+
+    function base64Encode(buf) {
+      const b = new Uint8Array(buf);
+      let s = '';
+      for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      return btoa(s);
+    }
+
+    function resetOutputQueue() { outQueue = []; outOffset = 0; }
+
+    function decodePcm16Base64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const dv = new DataView(bytes.buffer);
+      const n = bytes.length / 2;
+      const out = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const v = dv.getInt16(i * 2, true);
+        out[i] = v / (v < 0 ? 0x8000 : 0x7fff);
+      }
+      return out;
+    }
+
+    async function startOutputPlayer() {
+      if (outContext) return;
+      outContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      outProcessor = outContext.createScriptProcessor(4096, 0, 1);
+      outProcessor.onaudioprocess = (e) => {
+        const output = e.outputBuffer.getChannelData(0);
+        output.fill(0);
+        let w = 0;
+        while (w < output.length && outQueue.length > 0) {
+          const chunk = outQueue[0];
+          const remain = chunk.length - outOffset;
+          const take = Math.min(output.length - w, remain);
+          output.set(chunk.subarray(outOffset, outOffset + take), w);
+          w += take;
+          outOffset += take;
+          if (outOffset >= chunk.length) { outQueue.shift(); outOffset = 0; }
+        }
+        const hasAudio = outQueue.length > 0;
+        if (hasAudio && !isSpeaking) { isSpeaking = true; setState('speaking'); setStatus('Assistant is speaking...'); }
+        if (!hasAudio && isSpeaking) { isSpeaking = false; setState('listening'); setStatus('Listening...'); }
+      };
+      outProcessor.connect(outContext.destination);
+    }
+
+    function stopOutputPlayer() {
+      resetOutputQueue();
+      if (outProcessor) { try { outProcessor.disconnect(); } catch (_) {} }
+      outProcessor = null;
+      if (outContext) { try { outContext.close(); } catch (_) {} }
+      outContext = null;
+    }
+
+    async function startMic() {
+      if (stream) return;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      micSource = micContext.createMediaStreamSource(stream);
+      micProcessor = micContext.createScriptProcessor(4096, 1, 1);
+      muteGain = micContext.createGain();
+      muteGain.gain.value = 0;
+      micProcessor.onaudioprocess = (e) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const input = e.inputBuffer.getChannelData(0);
+        ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: base64Encode(floatTo16BitPCM(input)) }));
+      };
+      micSource.connect(micProcessor);
+      micProcessor.connect(muteGain);
+      muteGain.connect(micContext.destination);
+    }
+
+    function stopMic() {
+      if (micProcessor) { try { micProcessor.disconnect(); } catch (_) {} }
+      if (micSource) { try { micSource.disconnect(); } catch (_) {} }
+      if (muteGain) { try { muteGain.disconnect(); } catch (_) {} }
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = null; micProcessor = null; micSource = null; muteGain = null;
+      if (micContext) { try { micContext.close(); } catch (_) {} }
+      micContext = null;
+    }
+
+    // --- Call lifecycle ---
+
+    async function startCall() {
+      if (isCallRunning) return;
+      isCallRunning = true;
+      callBtn.disabled = true;
+      setState('connecting');
+      setStatus('Connecting...');
+
+      ws = new WebSocket("ws://localhost:8000/ws/voice");
+
+      ws.onopen = async () => {
+        await startOutputPlayer();
+        await startMic();
+        startTimer();
+        setState('listening');
+        setStatus('Connected — listening...');
+        callBtn.disabled = false;
+        callBtn.className = 'call-btn end';
+        callBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 010-1.36C3.34 8.75 7.46 7 12 7s8.66 1.75 11.71 4.72c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.1-.7-.28a11.27 11.27 0 00-2.67-1.85.996.996 0 01-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>';
+      };
+
+      ws.onclose = () => { endCallInternal(); setStatus('Call ended'); };
+      ws.onerror = () => { setStatus('Connection error'); endCallInternal(); };
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'audio_reset') { resetOutputQueue(); return; }
+          if (msg.type === 'audio_delta' && msg.delta) {
+            outQueue.push(decodePcm16Base64(msg.delta));
+            if (!isSpeaking) { isSpeaking = true; setState('speaking'); setStatus('Assistant is speaking...'); }
+          }
+        } catch (_) {}
+      };
+    }
+
+    function endCallInternal() {
+      stopMic();
+      stopOutputPlayer();
+      stopTimer();
+      isSpeaking = false;
+      if (ws) { ws.onclose = null; ws.close(); ws = null; }
+      isCallRunning = false;
+      setState('');
+      callBtn.disabled = false;
+      callBtn.className = 'call-btn start';
+      callBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1.003 1.003 0 011.01-.24c1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.07 21 3 13.93 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.1.31.03.66-.25 1.01l-2.2 2.21z"/></svg>';
+    }
+
+    function endCall() { endCallInternal(); setStatus('Tap to start a call'); }
+
+    callBtn.onclick = () => { isCallRunning ? endCall() : startCall(); };
+  </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "doctors": [
+    {
+      "id": "doc-1",
+      "name": "Dr. Kamal Perera",
+      "specialty": "ENT",
+      "qualifications": "MBBS, MS (ENT), FRCS",
+      "hospital": "Zyshaire Private Channeling Center",
+      "availableDays": ["2026-03-17", "2026-03-18"],
+      "slotsPerDay": 20,
+      "fee": 3500,
+      "phone": "+94 11 234 5678"
+    },
+    {
+      "id": "doc-2",
+      "name": "Dr. Nimal Silva",
+      "specialty": "ENT",
+      "qualifications": "MBBS, DLORL, MS (ENT)",
+      "hospital": "Zyshaire Private Channeling Center",
+      "availableDays": ["2026-03-17"],
+      "slotsPerDay": 15,
+      "fee": 3000,
+      "phone": "+94 11 345 6789"
+    },
+    {
+      "id": "doc-3",
+      "name": "Dr. Anura Wickramasinghe",
+      "specialty": "Cardiologist",
+      "qualifications": "MBBS, MD, MRCP",
+      "hospital": "Zyshaire Private Channeling Center",
+      "availableDays": ["2026-03-16", "2026-03-17", "2026-03-18"],
+      "slotsPerDay": 25,
+      "fee": 4000,
+      "phone": "+94 11 456 7890"
+    },
+    {
+      "id": "doc-4",
+      "name": "Dr. Priyanka Jayawardena",
+      "specialty": "Dermatologist",
+      "qualifications": "MBBS, MD (Derm)",
+      "hospital": "Zyshaire Private Channeling Center",
+      "availableDays": ["2026-03-16", "2026-03-18"],
+      "slotsPerDay": 18,
+      "fee": 3200,
+      "phone": "+94 11 567 8901"
+    },
+    {
+      "id": "doc-5",
+      "name": "Dr. Sunil Rathnayake",
+      "specialty": "General Practitioner",
+      "qualifications": "MBBS, FCGP",
+      "hospital": "Zyshaire Private Channeling Center",
+      "availableDays": ["2026-03-16", "2026-03-17", "2026-03-18"],
+      "slotsPerDay": 30,
+      "fee": 1500,
+      "phone": "+94 11 678 9012"
+    }
+  ]
+}
