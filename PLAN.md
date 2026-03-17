@@ -46,22 +46,19 @@ Prototype to demonstrate how an AI voice agent can drive a doctor booking flow (
 
 ---
 
-## Voice: OpenAI Realtime Model
+## Voice: OpenAI Realtime Model (WebRTC)
 
-The voice agent uses **OpenAI's Realtime API** for low-latency, **speech-to-speech** conversation (no separate ASR/TTS).
+The voice agent uses **OpenAI's Realtime API** via **WebRTC** for the lowest-latency, **speech-to-speech** conversation.
 
-- **Model:** Realtime speech model (e.g. `gpt-4o-realtime-preview` or current name in [Realtime API docs](https://developers.openai.com/docs/api-reference/realtime)) — processes **audio in, audio out** natively.
-- **Connection options:**
-  - **WebSocket (server):** Voice backend holds the WebSocket to OpenAI; frontend sends audio to backend, backend forwards to OpenAI and streams responses back. **Tools run on Voice backend** (calls doc backend).
-  - **WebRTC (browser):** Frontend can connect to OpenAI Realtime via WebRTC for best client latency; then **tool calls** must be handled by frontend (call doc backend) or by a backend that receives tool requests from the client.
-- **Recommended for this prototype:** Voice backend (FastAPI) maintains the **WebSocket to OpenAI Realtime**. Frontend sends raw audio to Voice backend, backend forwards to Realtime; when the model emits a **function_call**, Voice backend executes it (HTTP to doc backend) and sends **function_call_output** back to Realtime. Agent replies (including TTS) come back as audio + optional transcript.
-- **Session configuration:**
-  - **Instructions:** System prompt describing the doctor-booking agent (ENT, today/tomorrow/day_after_tomorrow, collect name/address/phone, say appointment number).
-  - **Input/output:** Audio (e.g. PCM 16-bit 24kHz mono) or as per [Realtime API](https://developers.openai.com/docs/api-reference/realtime).
-  - **Tools (function calling):** Expose doc-backend capabilities so the model can drive the demo flow:
-    - `get_ent_doctors` — list ENT doctors and their `availableDays` (calls `GET /doctors?specialty=ENT`).
-    - `get_doctor_availability` — for a doctor and day, return slots per day and current booking count (calls doc backend to get appointments count).
-    - `create_booking` — create appointment with doctor, date, patient name, address, phone; return appointment number (calls `POST /appointments`).
+- **Model:** `gpt-4o-mini-realtime-preview` (configurable via `.env`).
+- **Connection:** **WebRTC (browser → OpenAI directly)**. Audio flows peer-to-peer between the browser and OpenAI — the backend is not in the audio path.
+- **Backend role (Python/FastAPI):** Minimal — only mints sessions via OpenAI's unified `/v1/realtime/calls` endpoint. Receives the browser's SDP offer, forwards it along with session config (instructions, tools, VAD), and returns the SDP answer. No WebSocket proxy needed.
+- **Tool execution:** Happens **client-side** in the browser. When the model emits a `function_call` event over the WebRTC data channel, the frontend calls the doc-backend REST API directly (same-origin or CORS), then sends the `function_call_output` back via the data channel.
+- **Session configuration** (sent at session creation):
+  - **Instructions:** System prompt for the Zyshaire receptionist.
+  - **Turn detection:** Server-side VAD with `create_response` and `interrupt_response` enabled.
+  - **Tools:** `get_ent_doctors`, `get_doctor_availability`, `create_booking`.
+  - **Voice:** Configurable via `REALTIME_VOICE` env var (default: `alloy`).
 - **API key:** Stored only on Voice backend (env var); never exposed to frontend.
 
 ---
@@ -220,18 +217,13 @@ Voice backend will call `POST /appointments` after user provides name, address, 
 
 ---
 
-## Voice Backend (FastAPI) — OpenAI Realtime
+## Voice Backend (FastAPI) — Session Creation Only
 
-- **Role:** Hold **WebSocket connection to OpenAI Realtime API**; relay audio to/from frontend; execute **tools** by calling doc backend.
-- **Endpoints (examples):**
-  - `GET /session` or `POST /session` — return ephemeral session/config if using client-direct Realtime (optional).
-  - **WebSocket** e.g. `/ws/voice` — client connects, sends binary audio; backend forwards to OpenAI Realtime and streams back response audio (and events). When Realtime sends `conversation.item.added` with type `function_call`, backend runs the tool (HTTP to doc backend), then sends `function_call_output` into the Realtime session.
-- **Tool implementation:** For each Realtime function call, map to doc backend:
-  - `get_ent_doctors` → `GET {DOC_BACKEND}/doctors?specialty=ENT`
-  - `get_doctor_availability` → `GET {DOC_BACKEND}/appointments?doctorId=&date=` then compute count vs slots from doctors.
-  - `create_booking` → `POST {DOC_BACKEND}/appointments` with `doctorId, date, patientName, address, phone`; return `appointmentNumber` in the output string.
-- **Config:** `OPENAI_API_KEY`, `DOC_BACKEND_URL`; Realtime session **instructions** = doctor-booking agent prompt; declare the three tools in session tools (Realtime API tool schema).
-- **Audio format:** Match Realtime API input/output (e.g. PCM 16-bit 24kHz mono); document in API so frontend can send correct format.
+- **Role:** Create Realtime sessions via OpenAI's unified interface. No audio relay.
+- **Single endpoint:** `POST /session` — receives browser SDP offer (plain text), sends multipart form data to `https://api.openai.com/v1/realtime/calls` with the SDP and full session config JSON, returns the SDP answer.
+- **Session config includes:** instructions, tools, VAD settings, voice, model.
+- **Config:** `OPENAI_API_KEY`, `REALTIME_MODEL`, `REALTIME_VOICE` in `.env`.
+- **Tool execution:** NOT on the backend — happens in the browser via the WebRTC data channel.
 
 ---
 
